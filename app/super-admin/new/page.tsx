@@ -1,14 +1,14 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { createTenant } from '../actions'
 import Link from 'next/link'
+import { CheckCircle2, LoaderCircle, Plus } from 'lucide-react'
 
 export default function NewGardenPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const router = useRouter()
+  const [successData, setSuccessData] = useState<{ email: string, password: string } | null>(null)
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -21,9 +21,30 @@ export default function NewGardenPage() {
     if (result.error) {
       setError(result.error)
       setLoading(false)
-    } else {
-      router.push('/super-admin')
+    } else if (result.success && result.password) {
+      setSuccessData({ email: formData.get('email') as string, password: result.password })
     }
+  }
+
+  if (successData) {
+    return (
+      <div className="min-h-screen bg-gray-50 p-8 flex items-center justify-center">
+        <div className="max-w-md w-full bg-white rounded-lg shadow p-8 text-center">
+          <CheckCircle2 className="mx-auto mb-4 h-12 w-12 text-green-600" aria-hidden="true" />
+          <h1 className="text-2xl font-bold text-gray-900 mb-2">Garden Created!</h1>
+          <p className="text-gray-600 mb-6">The owner account has been generated. Copy these details and send them to the client:</p>
+
+          <div className="bg-gray-100 p-4 rounded-lg text-left mb-6 font-mono text-sm border border-gray-200">
+            <p><strong className="text-gray-900">Email:</strong> {successData.email}</p>
+            <p className="mt-2"><strong className="text-gray-900">Password:</strong> {successData.password}</p>
+          </div>
+
+          <Link href="/super-admin" className="block w-full bg-green-600 text-white py-2 rounded-md font-medium hover:bg-green-700">
+            Back to Dashboard
+          </Link>
+        </div>
+      </div>
+    )
   }
 
   return (
@@ -84,7 +105,17 @@ export default function NewGardenPage() {
             disabled={loading}
             className="w-full bg-green-600 hover:bg-green-700 text-white py-2 rounded-md font-medium transition-colors disabled:opacity-50"
           >
-            {loading ? 'Creating...' : 'Create Garden'}
+            {loading ? (
+              <span className="inline-flex items-center justify-center gap-2">
+                <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+                <span>Creating...</span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center justify-center gap-2">
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span>Create Garden</span>
+              </span>
+            )}
           </button>
         </form>
       </div>

@@ -2,6 +2,7 @@
 
 import { createClient } from '@/utils/supabase/server'
 import { revalidatePath } from 'next/cache'
+import { createAdminClient } from '@/utils/supabase/admin'
 
 export async function createTenant(formData: FormData) {
   const supabase = await createClient()
@@ -39,29 +40,47 @@ export async function createTenant(formData: FormData) {
     tagline: `Welcome to ${name}`,
   })
 
-  // 4. Invite the Owner (Creates auth user + sends email)
-  // NOTE: Supabase Admin Auth requires a service_role key. 
-  // For now, we will just create the auth user using the server client.
-  const { data: authUser, error: authError } = await supabase.auth.admin.createUser({
+  // 4. Invite the Owner using the Admin Client
+  let adminSupabase
+  try {
+    adminSupabase = createAdminClient()
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Service role configuration is missing'
+    console.error('Admin Client Error:', message)
+    return { error: `Garden created, but owner login could not be configured: ${message}` }
+  }
+
+  const tempPassword = Math.random().toString(36).slice(-8) + 'Aa1!'
+
+  const { data: authUser, error: authError } = await adminSupabase.auth.admin.createUser({
     email: ownerEmail,
-    password: 'TemporaryPassword123!', // In production, generate a random one or use magic links
+    password: tempPassword,
     email_confirm: true
   })
 
-  // If auth.admin fails (because we don't have the service key yet), we'll handle it gracefully
   if (authError) {
-    console.log("Auth Error (likely missing service key):", authError.message)
-    // Even if auth fails, the tenant is created. 
-  } else if (authUser.user) {
+    console.error('Auth Error:', authError.message)
+    return { error: `Garden created, but failed to create owner login: ${authError.message}` }
+  }
+
+  if (authUser.user) {
     // 5. Link the new user to the tenant
-    await supabase.from('user_profiles').insert({
+    const { error: profileError } = await supabase.from('user_profiles').insert({
       id: authUser.user.id,
       tenant_id: tenant.id,
       role: 'tenant_admin',
       full_name: `${name} Owner`
     })
+
+    if (profileError) {
+      console.error('Profile Error:', profileError.message)
+      return { error: `Owner created, but failed to link profile: ${profileError.message}` }
+    }
+
+    revalidatePath('/super-admin')
+    return { success: true, password: tempPassword }
   }
 
   revalidatePath('/super-admin')
-  return { success: true }
+  return { error: 'Garden created, but no owner account was returned.' }
 }

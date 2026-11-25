@@ -2,6 +2,7 @@ import { createClient } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { revalidatePath } from 'next/cache'
+import { ExternalLink, Plus } from 'lucide-react'
 
 // Server Action to toggle status
 async function togglePublish(formData: FormData) {
@@ -50,9 +51,10 @@ export default async function SuperAdminDashboard() {
           </div>
           <Link 
             href="/super-admin/new" 
-            className="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-md font-medium transition-colors"
+            className="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-md font-medium transition-colors flex items-center gap-2"
           >
-            + Create New Garden
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>Create New Garden</span>
           </Link>
         </div>
 
@@ -86,7 +88,10 @@ export default async function SuperAdminDashboard() {
                   </td>
                   <td className="p-4 text-right flex justify-end gap-4 items-center">
                     <Link href={`/${tenant.slug}`} target="_blank" className="text-blue-600 hover:underline text-sm font-medium">
-                      View ↗
+                      <span className="inline-flex items-center gap-1">
+                        <span>View</span>
+                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                      </span>
                     </Link>
                     <form action={togglePublish}>
                       <input type="hidden" name="id" value={tenant.id} />

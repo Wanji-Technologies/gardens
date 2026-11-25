@@ -2,6 +2,7 @@ import { getTenantBySlug } from '@/utils/get-tenant'
 import { notFound } from 'next/navigation'
 import { createClient } from '@/utils/supabase/server'
 import Image from 'next/image'
+import { CalendarDays, MapPin, Phone, Sprout, UtensilsCrossed } from 'lucide-react'
 
 export default async function TenantHomePage({ 
   params 
@@ -43,7 +44,10 @@ export default async function TenantHomePage({
         <div className="flex gap-4">
           {venue?.phone && (
             <a href={`tel:${venue.phone}`} className="text-gray-600 font-medium hover:text-gray-900 px-4 py-2">
-              Call Us
+              <span className="inline-flex items-center gap-2">
+                <Phone className="h-4 w-4" aria-hidden="true" />
+                <span>Call Us</span>
+              </span>
             </a>
           )}
           {venue?.whatsapp && (
@@ -104,23 +108,45 @@ export default async function TenantHomePage({
           <h2 className="text-3xl font-bold mb-10 text-center text-gray-900">What We Offer</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             <div className="p-6 rounded-xl bg-gray-50 border border-gray-100 text-center">
-              <div className="text-4xl mb-4">🌿</div>
+              <div className="mb-4 flex justify-center"><Sprout className="h-10 w-10 text-green-700" aria-hidden="true" /></div>
               <h3 className="font-bold text-xl mb-2">Beautiful Gardens</h3>
               <p className="text-gray-600">Lush green spaces perfect for photos and relaxation.</p>
             </div>
             <div className="p-6 rounded-xl bg-gray-50 border border-gray-100 text-center">
-              <div className="text-4xl mb-4">🥂</div>
+              <div className="mb-4 flex justify-center"><CalendarDays className="h-10 w-10 text-green-700" aria-hidden="true" /></div>
               <h3 className="font-bold text-xl mb-2">Event Spaces</h3>
               <p className="text-gray-600">Versatile areas for weddings, parties, and corporate events.</p>
             </div>
             <div className="p-6 rounded-xl bg-gray-50 border border-gray-100 text-center">
-              <div className="text-4xl mb-4">🍽️</div>
+              <div className="mb-4 flex justify-center"><UtensilsCrossed className="h-10 w-10 text-green-700" aria-hidden="true" /></div>
               <h3 className="font-bold text-xl mb-2">Dining</h3>
               <p className="text-gray-600">Delicious menus tailored to your occasion.</p>
             </div>
           </div>
         </div>
       </section>
+
+      {/* Pricing Section */}
+      {tenant.pricing_items && tenant.pricing_items.length > 0 && (
+        <section className="py-20 bg-gray-100">
+          <div className="max-w-4xl mx-auto px-6">
+            <h2 className="text-3xl font-bold mb-10 text-center text-gray-900">Our Rates</h2>
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+              {tenant.pricing_items.map((item: any, index: number) => (
+                <div key={item.id} className={`flex justify-between items-center p-6 ${index !== tenant.pricing_items.length - 1 ? 'border-b border-gray-100' : ''}`}>
+                  <div>
+                    <h3 className="text-lg font-bold text-gray-900">{item.label}</h3>
+                    {item.notes && <p className="text-gray-500 text-sm">{item.notes}</p>}
+                  </div>
+                  <div className="text-xl font-extrabold" style={{ color: brandColor }}>
+                    ZMW {item.amount}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {media && media.length > 0 && (
         <section className="mx-auto max-w-6xl px-6 py-20">
@@ -148,12 +174,14 @@ export default async function TenantHomePage({
         <div className="flex flex-col md:flex-row justify-center items-center gap-6 mb-8">
           {venue?.phone && (
             <a href={`tel:${venue.phone}`} className="flex items-center gap-2 hover:text-green-400 transition-colors">
-              <span>📞</span> {venue.phone}
+              <Phone className="h-4 w-4" aria-hidden="true" />
+              <span>{venue.phone}</span>
             </a>
           )}
           {venue?.address && (
             <span className="flex items-center gap-2">
-              <span>📍</span> {venue.address}
+              <MapPin className="h-4 w-4" aria-hidden="true" />
+              <span>{venue.address}</span>
             </span>
           )}
         </div>

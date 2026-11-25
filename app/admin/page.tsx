@@ -1,6 +1,7 @@
 import { createClient } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
+import { AlertCircle, Check, ImageIcon, Phone, Settings } from 'lucide-react'
 
 export default async function AdminDashboard() {
   const supabase = await createClient()
@@ -89,22 +90,22 @@ export default async function AdminDashboard() {
             <h2 className="text-lg font-bold mb-4">Manage Your Garden</h2>
             <div className="grid grid-cols-2 gap-4">
               <button className="p-4 border border-gray-200 rounded-lg text-left hover:border-green-500 hover:bg-green-50 transition-colors group">
-                <span className="block text-2xl mb-2 group-hover:scale-110 transition-transform">🖼️</span>
+                <ImageIcon className="mb-2 h-6 w-6 text-green-600 group-hover:scale-110 transition-transform" aria-hidden="true" />
                 <span className="font-semibold block">Gallery & Media</span>
                 <span className="text-xs text-gray-500">Upload photos and videos</span>
               </button>
-              <button className="p-4 border border-gray-200 rounded-lg text-left hover:border-green-500 hover:bg-green-50 transition-colors group">
-                <span className="block text-2xl mb-2 group-hover:scale-110 transition-transform">⚙️</span>
-                <span className="font-semibold block">Edit Profile</span>
-                <span className="text-xs text-gray-500">Update description & contact</span>
-              </button>
+              <Link href="/admin/pricing" className="block p-4 border border-gray-200 rounded-lg text-left hover:border-green-500 hover:bg-green-50 transition-colors group">
+                <span className="block text-2xl mb-2 group-hover:scale-110 transition-transform">🛏️</span>
+                <span className="font-semibold block">Rooms & Pricing</span>
+                <span className="text-xs text-gray-500">Manage rates and menus</span>
+              </Link>
               <Link href="/admin/settings" className="block p-4 border border-gray-200 rounded-lg text-left hover:border-green-500 hover:bg-green-50 transition-colors group">
-                <span className="block text-2xl mb-2 group-hover:scale-110 transition-transform">⚙️</span>
+                <Settings className="mb-2 h-6 w-6 text-green-600 group-hover:scale-110 transition-transform" aria-hidden="true" />
                 <span className="font-semibold block">Edit Profile</span>
                 <span className="text-xs text-gray-500">Update description & contact</span>
               </Link>
               <button className="p-4 border border-gray-200 rounded-lg text-left hover:border-green-500 hover:bg-green-50 transition-colors group">
-                <span className="block text-2xl mb-2 group-hover:scale-110 transition-transform">📞</span>
+                <Phone className="mb-2 h-6 w-6 text-green-600 group-hover:scale-110 transition-transform" aria-hidden="true" />
                 <span className="font-semibold block">Contact Details</span>
                 <span className="text-xs text-gray-500">Update WhatsApp & phone</span>
               </button>
@@ -116,18 +117,18 @@ export default async function AdminDashboard() {
             <h2 className="text-lg font-bold mb-4">Profile Setup</h2>
             <div className="space-y-4">
               <div className="flex items-center gap-3">
-                <div className="w-6 h-6 rounded-full bg-green-100 text-green-600 flex items-center justify-center text-xs font-bold">✓</div>
+                <div className="w-6 h-6 rounded-full bg-green-100 text-green-600 flex items-center justify-center"><Check className="h-4 w-4" aria-hidden="true" /></div>
                 <span className="text-sm font-medium text-gray-700">Account Created</span>
               </div>
               <div className={`flex items-center gap-3 ${settings?.tagline ? 'text-green-700' : 'text-gray-400'}`}>
-                <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${settings?.tagline ? 'bg-green-100 text-green-600' : 'bg-gray-100'}`}>
-                  {settings?.tagline ? '✓' : '!'}
+                <div className={`w-6 h-6 rounded-full flex items-center justify-center ${settings?.tagline ? 'bg-green-100 text-green-600' : 'bg-gray-100'}`}>
+                  {settings?.tagline ? <Check className="h-4 w-4" aria-hidden="true" /> : <AlertCircle className="h-4 w-4" aria-hidden="true" />}
                 </div>
                 <span className="text-sm font-medium">Add Tagline</span>
               </div>
               <div className={`flex items-center gap-3 ${venue?.whatsapp ? 'text-green-700' : 'text-gray-400'}`}>
-                <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${venue?.whatsapp ? 'bg-green-100 text-green-600' : 'bg-gray-100'}`}>
-                  {venue?.whatsapp ? '✓' : '!'}
+                <div className={`w-6 h-6 rounded-full flex items-center justify-center ${venue?.whatsapp ? 'bg-green-100 text-green-600' : 'bg-gray-100'}`}>
+                  {venue?.whatsapp ? <Check className="h-4 w-4" aria-hidden="true" /> : <AlertCircle className="h-4 w-4" aria-hidden="true" />}
                 </div>
                 <span className="text-sm font-medium">Add WhatsApp</span>
               </div>

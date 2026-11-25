@@ -1,5 +1,6 @@
 import { createClient } from '@/utils/supabase/server'
 import Link from 'next/link'
+import { ArrowRight, ImageIcon, MapPin, Search } from 'lucide-react'
 
 export default async function PlatformHomePage() {
   const supabase = await createClient()
@@ -46,8 +47,9 @@ export default async function PlatformHomePage() {
               placeholder="Search by city or garden name..." 
               className="flex-1 px-6 py-3 text-gray-900 focus:outline-none"
             />
-            <button className="bg-green-600 hover:bg-green-700 text-white px-8 py-3 rounded-full font-medium transition-colors">
-              Search
+            <button className="bg-green-600 hover:bg-green-700 text-white px-8 py-3 rounded-full font-medium transition-colors flex items-center gap-2">
+              <Search className="h-4 w-4" aria-hidden="true" />
+              <span>Search</span>
             </button>
           </div>
         </div>
@@ -85,11 +87,12 @@ export default async function PlatformHomePage() {
                       />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-gray-400" style={{ backgroundColor: tenant.primary_color + '20' }}>
-                        No Image Yet
+                        <ImageIcon className="h-12 w-12" aria-label="No image" />
                       </div>
                     )}
-                    <div className="absolute top-4 right-4 bg-white/90 backdrop-blur px-3 py-1 rounded-full text-xs font-bold text-gray-700">
-                      {city}
+                    <div className="absolute top-4 right-4 bg-white/90 backdrop-blur px-3 py-1 rounded-full text-xs font-bold text-gray-700 flex items-center gap-1">
+                      <MapPin className="h-3 w-3" aria-hidden="true" />
+                      <span>{city}</span>
                     </div>
                   </div>
 
@@ -102,7 +105,8 @@ export default async function PlatformHomePage() {
                       {tenant.venues?.[0]?.name || 'A beautiful venue.'}
                     </p>
                     <div className="text-green-600 font-semibold text-sm flex items-center gap-1 mt-auto">
-                      View Venue <span>→</span>
+                      <span>View Venue</span>
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </div>
                   </div>
                 </Link>

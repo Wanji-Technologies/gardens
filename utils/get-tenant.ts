@@ -10,7 +10,8 @@ export async function getTenantBySlug(slug: string) {
     .select(`
       *,
       venues (*),
-      site_settings (*)
+      site_settings (*),
+      pricing_items (*)
     `)
     .eq('slug', slug)
     .eq('status', 'published')
