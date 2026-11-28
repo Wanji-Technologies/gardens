@@ -3,6 +3,15 @@ import { notFound } from 'next/navigation'
 import { createClient } from '@/utils/supabase/server'
 import Image from 'next/image'
 import { CalendarDays, MapPin, Phone, Sprout, UtensilsCrossed } from 'lucide-react'
+import HeroSlideshow from './hero-slideshow'
+
+type TenantPricingItem = {
+  id: string
+  label: string
+  amount: number
+  notes: string | null
+  image_url: string | null
+}
 
 export default async function TenantHomePage({ 
   params 
@@ -15,13 +24,24 @@ export default async function TenantHomePage({
   if (!tenant) notFound()
 
   const supabase = await createClient()
+  const { data: settings, error: settingsError } = await supabase
+    .from('site_settings')
+    .select('tagline, logo_url')
+    .eq('tenant_id', tenant.id)
+    .limit(1)
+    .maybeSingle()
+
+  if (settingsError) {
+    console.error('Failed to load public garden profile:', settingsError)
+    throw new Error('Failed to load public garden profile')
+  }
+
   const { data: media, error: mediaError } = await supabase
     .from('media')
     .select('id, url, caption')
     .eq('tenant_id', tenant.id)
     .eq('kind', 'image')
     .order('created_at', { ascending: false })
-    .limit(6)
 
   if (mediaError) {
     console.error('Failed to load tenant gallery:', mediaError)
@@ -29,17 +49,27 @@ export default async function TenantHomePage({
   }
 
   const venue = tenant.venues?.[0]
-  const settings = tenant.site_settings?.[0]
   const brandColor = tenant.primary_color || '#1f6f43'
-  const heroImage = media?.[0]?.url
+  const googleMapsEmbedUrl = typeof venue?.google_maps_embed_url === 'string'
+    && /^https:\/\/(www\.)?google\.com\/maps\/embed(?:[/?#]|$)/.test(venue.google_maps_embed_url)
+    ? venue.google_maps_embed_url
+    : null
+  const directionsUrl = venue?.address
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(venue.address)}`
+    : googleMapsEmbedUrl
 
   return (
     <div className="min-h-screen bg-gray-50 text-gray-900 font-sans">
       
       {/* Navigation */}
       <nav className="bg-white border-b border-gray-200 px-6 py-4 flex justify-between items-center sticky top-0 z-50">
-        <div className="font-bold text-xl" style={{ color: brandColor }}>
-          {tenant.name}
+        <div className="flex items-center gap-3 font-bold text-xl" style={{ color: brandColor }}>
+          {settings?.logo_url && (
+            <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full bg-gray-100">
+              <Image src={settings.logo_url} alt="" fill sizes="40px" unoptimized className="object-contain" />
+            </div>
+          )}
+          <span>{tenant.name}</span>
         </div>
         <div className="flex gap-4">
           {venue?.phone && (
@@ -65,16 +95,12 @@ export default async function TenantHomePage({
       </nav>
 
       {/* Hero Section */}
-      <header 
-        className="relative bg-cover bg-center px-6 py-24 text-center text-white"
-        style={{ 
-          backgroundColor: brandColor,
-          backgroundImage: heroImage
-            ? `linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.7)), url("${heroImage}")`
-            : 'linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.6))'
-        }}
+      <header
+        className="relative isolate overflow-hidden px-6 py-24 text-center text-white"
+        style={{ backgroundColor: brandColor }}
       >
-        <div className="max-w-3xl mx-auto relative z-10">
+        <HeroSlideshow images={media ?? []} />
+        <div className="relative z-30 mx-auto max-w-3xl">
           <h1 className="text-5xl md:text-6xl font-extrabold mb-6 tracking-tight">
             {tenant.name}
           </h1>
@@ -131,17 +157,31 @@ export default async function TenantHomePage({
         <section className="py-20 bg-gray-100">
           <div className="max-w-4xl mx-auto px-6">
             <h2 className="text-3xl font-bold mb-10 text-center text-gray-900">Our Rates</h2>
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
-              {tenant.pricing_items.map((item: any, index: number) => (
-                <div key={item.id} className={`flex justify-between items-center p-6 ${index !== tenant.pricing_items.length - 1 ? 'border-b border-gray-100' : ''}`}>
-                  <div>
+            <div className="grid gap-6 md:grid-cols-2">
+              {tenant.pricing_items.map((item: TenantPricingItem) => (
+                <article key={item.id} className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+                  {item.image_url && (
+                    <div className="relative aspect-[16/10] w-full bg-gray-100">
+                      <Image
+                        src={item.image_url}
+                        alt={item.label}
+                        fill
+                        sizes="(min-width: 768px) 50vw, 100vw"
+                        unoptimized
+                        className="object-cover"
+                      />
+                    </div>
+                  )}
+                  <div className="flex items-start justify-between gap-4 p-6">
+                    <div>
                     <h3 className="text-lg font-bold text-gray-900">{item.label}</h3>
                     {item.notes && <p className="text-gray-500 text-sm">{item.notes}</p>}
+                    </div>
+                    <div className="shrink-0 text-xl font-extrabold" style={{ color: brandColor }}>
+                      ZMW {item.amount}
+                    </div>
                   </div>
-                  <div className="text-xl font-extrabold" style={{ color: brandColor }}>
-                    ZMW {item.amount}
-                  </div>
-                </div>
+                </article>
               ))}
             </div>
           </div>
@@ -168,38 +208,64 @@ export default async function TenantHomePage({
         </section>
       )}
 
-      {/* Footer / Contact */}
-      <footer className="bg-gray-900 text-white py-16 px-6 text-center">
-        <h2 className="text-2xl font-bold mb-6">Get in Touch</h2>
-        <div className="flex flex-col md:flex-row justify-center items-center gap-6 mb-8">
-          {venue?.phone && (
-            <a href={`tel:${venue.phone}`} className="flex items-center gap-2 hover:text-green-400 transition-colors">
-              <Phone className="h-4 w-4" aria-hidden="true" />
-              <span>{venue.phone}</span>
-            </a>
-          )}
-          {venue?.address && (
-            <span className="flex items-center gap-2">
-              <MapPin className="h-4 w-4" aria-hidden="true" />
-              <span>{venue.address}</span>
-            </span>
-          )}
+      <section className="bg-white px-6 py-20">
+        <div className="mx-auto max-w-6xl">
+          <h2 className="mb-10 text-center text-3xl font-bold text-gray-900">Contacts & Location</h2>
+          <div className={`grid gap-8 ${googleMapsEmbedUrl ? 'md:grid-cols-2' : 'mx-auto max-w-2xl'}`}>
+            <div className="space-y-5 rounded-2xl border border-gray-200 bg-gray-50 p-6">
+              {venue?.phone && (
+                <a href={`tel:${venue.phone}`} className="flex items-center gap-3 text-gray-700 hover:text-green-700">
+                  <Phone className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  <span>{venue.phone}</span>
+                </a>
+              )}
+              {venue?.address && (
+                <p className="flex items-start gap-3 text-gray-700">
+                  <MapPin className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                  <span>{venue.address}</span>
+                </p>
+              )}
+              {directionsUrl && (
+                <a
+                  href={directionsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 rounded-md px-4 py-2 font-semibold text-white"
+                  style={{ backgroundColor: brandColor }}
+                >
+                  <MapPin className="h-4 w-4" aria-hidden="true" />
+                  <span>Get Directions</span>
+                </a>
+              )}
+              {venue?.whatsapp && (
+                <a
+                  href={`https://wa.me/${venue.whatsapp}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex w-fit items-center gap-2 rounded-md bg-[#25D366] px-4 py-2 font-semibold text-white hover:bg-green-600"
+                >
+                  Message us on WhatsApp
+                </a>
+              )}
+            </div>
+            {googleMapsEmbedUrl && (
+              <div className="relative min-h-72 overflow-hidden rounded-2xl border border-gray-200 bg-gray-100">
+                <iframe
+                  src={googleMapsEmbedUrl}
+                  title={`${tenant.name} location on Google Maps`}
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                  allowFullScreen
+                  className="absolute inset-0 h-full w-full border-0"
+                />
+              </div>
+            )}
+          </div>
         </div>
-        
-        {venue?.whatsapp && (
-          <a 
-            href={`https://wa.me/${venue.whatsapp}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-block bg-[#25D366] text-white px-8 py-3 rounded-full font-bold shadow-lg hover:bg-green-500 transition-colors"
-          >
-            Message us on WhatsApp
-          </a>
-        )}
-        
-        <div className="mt-12 text-sm text-gray-500">
-          © {new Date().getFullYear()} {tenant.name}. Powered by Wanji Technologies.
-        </div>
+      </section>
+
+      <footer className="bg-gray-900 px-6 py-8 text-center text-sm text-gray-400">
+        © {new Date().getFullYear()} {tenant.name}. Powered by Wanji Technologies.
       </footer>
     </div>
   )
