@@ -37,7 +37,7 @@ export default function HeroSlideshow({ images }: { images: GalleryImage[] }) {
           alt=""
           fill
           sizes="100vw"
-          priority={index === 0}
+          loading={index === currentIndex ? 'eager' : 'lazy'}
           unoptimized
           aria-hidden="true"
           className={`object-cover transition-opacity duration-1000 motion-reduce:transition-none ${index === currentIndex ? 'opacity-100' : 'opacity-0'}`}

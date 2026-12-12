@@ -45,6 +45,7 @@ async function updateContacts(formData: FormData) {
 
   const phone = formValue(formData, 'phone')
   const whatsapp = formValue(formData, 'whatsapp')
+  const city = formValue(formData, 'city')
   const address = formValue(formData, 'address')
   const mapUrl = formValue(formData, 'google_maps_embed_url')
   if (!isGoogleMapsEmbedUrl(mapUrl)) redirect('/admin/contacts?status=invalid-map')
@@ -65,6 +66,7 @@ async function updateContacts(formData: FormData) {
     .update({
       phone,
       whatsapp,
+      city,
       address,
       google_maps_embed_url: mapUrl || null,
     })
@@ -116,7 +118,7 @@ export default async function ContactsPage({
 
   const { data: venue, error: venueError } = await supabase
     .from('venues')
-    .select('phone, whatsapp, address, google_maps_embed_url')
+    .select('phone, whatsapp, city, address, google_maps_embed_url')
     .eq('tenant_id', profile.tenant_id)
     .single()
 
@@ -157,6 +159,11 @@ export default async function ContactsPage({
             <label htmlFor="whatsapp" className="mb-1 block text-sm font-medium text-gray-700">WhatsApp Number</label>
             <input id="whatsapp" name="whatsapp" type="tel" defaultValue={venue?.whatsapp || ''} placeholder="e.g. 260970000000" className="w-full rounded-md border border-gray-300 px-4 py-2" />
             <p className="mt-1 text-xs text-gray-500">Include country code, without spaces or +.</p>
+          </div>
+          <div>
+            <label htmlFor="city" className="mb-1 block text-sm font-medium text-gray-700">City or Town</label>
+            <input id="city" name="city" defaultValue={venue?.city || ''} placeholder="e.g. Ndola" className="w-full rounded-md border border-gray-300 px-4 py-2" />
+            <p className="mt-1 text-xs text-gray-500">Shown on your public garden page and in the main garden directory.</p>
           </div>
           <div>
             <label htmlFor="address" className="mb-1 block text-sm font-medium text-gray-700">Garden Address</label>

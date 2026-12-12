@@ -1,20 +1,56 @@
 import { createClient } from '@/utils/supabase/server'
 import Link from 'next/link'
+import Image from 'next/image'
 import { ArrowRight, ImageIcon, MapPin, Search } from 'lucide-react'
+import CompanyFooter from '@/components/company-footer'
 
-export default async function PlatformHomePage() {
+type PlatformHomePageProps = {
+  searchParams: Promise<{
+    q?: string | string[]
+    city?: string | string[]
+  }>
+}
+
+function getSearchParam(value: string | string[] | undefined) {
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+export default async function PlatformHomePage({ searchParams }: PlatformHomePageProps) {
+  const { q, city } = await searchParams
+  const searchQuery = getSearchParam(q)
+  const normalizedQuery = searchQuery.toLocaleLowerCase()
+  const selectedCity = getSearchParam(city)
   const supabase = await createClient()
 
-  // Fetch all published tenants and their first photo for the card
-  const { data: tenants } = await supabase
+  const { data: tenants, error } = await supabase
     .from('tenants')
     .select(`
-      *,
-      venues (name, city),
+      id, name, slug,
+      venues (name, city, description),
       media (url)
     `)
     .eq('status', 'published')
     .order('created_at', { ascending: false })
+  if (error) {
+    console.error('Failed to load public gardens:', error)
+    throw new Error('Failed to load public gardens')
+  }
+
+  const publishedTenants = tenants ?? []
+  const cities = Array.from(new Set(
+    publishedTenants.flatMap((tenant) =>
+      tenant.venues?.map((venue) => venue.city).filter((value): value is string => Boolean(value)) ?? []
+    )
+  )).sort((a, b) => a.localeCompare(b))
+  const matchingTenants = publishedTenants.filter((tenant) => {
+    const matchesQuery = !normalizedQuery || [
+      tenant.name,
+      ...((tenant.venues ?? []).flatMap((venue) => [venue.name, venue.city, venue.description])),
+    ].some((value) => typeof value === 'string' && value.toLocaleLowerCase().includes(normalizedQuery))
+    const matchesCity = !selectedCity || tenant.venues?.some((venue) => venue.city === selectedCity)
+
+    return matchesQuery && matchesCity
+  })
 
   return (
     <div className="min-h-screen bg-gray-50 text-gray-900">
@@ -31,8 +67,17 @@ export default async function PlatformHomePage() {
       </nav>
 
       {/* Hero Section */}
-      <header className="bg-green-900 text-white py-20 px-6 text-center">
-        <div className="max-w-3xl mx-auto">
+      <header className="relative isolate overflow-hidden px-6 py-24 text-center text-white md:py-32">
+        <Image
+          src="/garden-hero.jpg"
+          alt=""
+          fill
+          priority
+          sizes="100vw"
+          className="object-cover"
+        />
+        <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-green-950/85 via-green-950/65 to-green-950/45" />
+        <div className="relative mx-auto max-w-3xl">
           <h1 className="text-4xl md:text-5xl font-extrabold mb-4 tracking-tight">
             Discover the Best Gardens in Zambia
           </h1>
@@ -40,72 +85,118 @@ export default async function PlatformHomePage() {
             Find the perfect venue for your wedding, party, or getaway across the Copperbelt and beyond.
           </p>
           
-          {/* Search Bar (Visual only for now) */}
-          <div className="max-w-xl mx-auto flex bg-white rounded-full overflow-hidden shadow-lg p-1">
-            <input 
-              type="text" 
-              placeholder="Search by city or garden name..." 
-              className="flex-1 px-6 py-3 text-gray-900 focus:outline-none"
-            />
-            <button className="bg-green-600 hover:bg-green-700 text-white px-8 py-3 rounded-full font-medium transition-colors flex items-center gap-2">
+          <form action="/" method="get" className="mx-auto flex max-w-3xl flex-col gap-2 rounded-3xl bg-white p-2 text-left shadow-2xl sm:flex-row sm:items-center">
+            <label className="flex min-w-0 flex-1 items-center gap-3 px-4">
+              <Search className="h-5 w-5 shrink-0 text-gray-400" aria-hidden="true" />
+              <span className="sr-only">Search gardens by name or location</span>
+              <input
+                type="search"
+                name="q"
+                defaultValue={searchQuery}
+                placeholder="Garden name or location"
+                className="min-w-0 flex-1 py-3 text-gray-900 outline-none placeholder:text-gray-400"
+              />
+            </label>
+            {cities.length > 0 && (
+              <>
+                <label className="sr-only" htmlFor="garden-city">Filter by city</label>
+                <select
+                  id="garden-city"
+                  name="city"
+                  defaultValue={selectedCity}
+                  className="rounded-full border border-gray-200 px-4 py-3 text-gray-700 outline-none focus:border-green-600"
+                >
+                  <option value="">All locations</option>
+                  {cities.map((cityName) => (
+                    <option key={cityName} value={cityName}>{cityName}</option>
+                  ))}
+                </select>
+              </>
+            )}
+            <button className="flex w-full shrink-0 items-center justify-center gap-2 rounded-full bg-green-700 px-6 py-3 font-semibold text-white transition-colors hover:bg-green-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:w-auto">
               <Search className="h-4 w-4" aria-hidden="true" />
-              <span>Search</span>
+              <span>Find a garden</span>
             </button>
-          </div>
+          </form>
+          <Link href="#featured-gardens" className="mt-6 inline-block text-sm font-semibold text-white underline decoration-white/60 underline-offset-4 hover:decoration-white">
+            Browse all gardens
+          </Link>
         </div>
       </header>
 
       {/* Directory Grid */}
-      <main className="max-w-7xl mx-auto px-6 py-16">
-        <div className="flex justify-between items-end mb-8">
+      <main id="featured-gardens" className="mx-auto max-w-7xl scroll-mt-8 px-6 py-16">
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h2 className="text-3xl font-bold text-gray-900">Featured Venues</h2>
-            <p className="text-gray-500 mt-2">Browse our collection of premium gardens.</p>
+            <h2 className="text-3xl font-bold text-gray-900">
+              {searchQuery || selectedCity ? 'Search results' : 'Gardens to explore'}
+            </h2>
+            <p className="mt-2 text-gray-500">
+              {searchQuery || selectedCity
+                ? `${matchingTenants.length} ${matchingTenants.length === 1 ? 'garden' : 'gardens'} found`
+                : 'Discover gardens and venues for your next occasion.'}
+            </p>
           </div>
+          {(searchQuery || selectedCity) && (
+            <Link href="/" className="text-sm font-semibold text-green-700 hover:text-green-900 hover:underline">
+              Clear filters
+            </Link>
+          )}
         </div>
 
-        {tenants && tenants.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {tenants.map((tenant) => {
-              // Get the first image for the card, or use a placeholder color
+        {publishedTenants.length === 0 ? (
+          <div className="rounded-2xl border border-gray-200 bg-white py-20 text-center">
+            <h3 className="mb-2 text-xl font-bold text-gray-900">No gardens published yet</h3>
+            <p className="text-gray-500">Check back soon as we onboard more gardens.</p>
+          </div>
+        ) : matchingTenants.length > 0 ? (
+          <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
+            {matchingTenants.map((tenant) => {
               const coverImage = tenant.media?.[0]?.url
-              const city = tenant.venues?.[0]?.city || 'Zambia'
-              
+              const venue = tenant.venues?.[0]
+              const city = venue?.city || 'Location not listed'
+              const description = venue?.description?.trim()
+                || (venue?.name && venue.name !== tenant.name
+                  ? venue.name
+                  : 'Explore this garden for your next event.')
+
               return (
-                <Link 
-                  href={`/${tenant.slug}`} 
+                <Link
+                  href={`/${tenant.slug}`}
                   key={tenant.id}
-                  className="group bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-200 hover:shadow-xl transition-all duration-300 flex flex-col"
+                  className="group flex flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-green-700"
                 >
-                  {/* Image Area */}
-                  <div className="h-64 bg-gray-200 relative overflow-hidden">
+                  <div className="relative h-64 overflow-hidden bg-green-50">
                     {coverImage ? (
-                      <img 
-                        src={coverImage} 
-                        alt={tenant.name} 
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      <Image
+                        src={coverImage}
+                        alt={`Garden at ${tenant.name}`}
+                        fill
+                        sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
+                        unoptimized
+                        className="object-cover transition-transform duration-500 group-hover:scale-105"
                       />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center text-gray-400" style={{ backgroundColor: tenant.primary_color + '20' }}>
-                        <ImageIcon className="h-12 w-12" aria-label="No image" />
+                      <div className="flex h-full flex-col items-center justify-center gap-2 text-green-800">
+                        <ImageIcon className="h-10 w-10" aria-hidden="true" />
+                        <span className="text-sm font-medium">Photos coming soon</span>
                       </div>
                     )}
-                    <div className="absolute top-4 right-4 bg-white/90 backdrop-blur px-3 py-1 rounded-full text-xs font-bold text-gray-700 flex items-center gap-1">
-                      <MapPin className="h-3 w-3" aria-hidden="true" />
+                    <div className="absolute right-4 top-4 flex items-center gap-1 rounded-full bg-white/90 px-3 py-1 text-xs font-bold text-gray-700 backdrop-blur">
+                      <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
                       <span>{city}</span>
                     </div>
                   </div>
 
-                  {/* Content Area */}
-                  <div className="p-6 flex-1 flex flex-col">
-                    <h3 className="text-xl font-bold text-gray-900 mb-2 group-hover:text-green-700 transition-colors">
+                  <div className="flex flex-1 flex-col p-6">
+                    <h3 className="mb-2 text-xl font-bold text-gray-900 transition-colors group-hover:text-green-700">
                       {tenant.name}
                     </h3>
-                    <p className="text-gray-500 text-sm line-clamp-2 mb-4 flex-1">
-                      {tenant.venues?.[0]?.name || 'A beautiful venue.'}
+                    <p className="mb-5 line-clamp-2 flex-1 text-sm leading-relaxed text-gray-600">
+                      {description}
                     </p>
-                    <div className="text-green-600 font-semibold text-sm flex items-center gap-1 mt-auto">
-                      <span>View Venue</span>
+                    <div className="mt-auto flex items-center gap-1 text-sm font-semibold text-green-700">
+                      <span>Explore garden</span>
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </div>
                   </div>
@@ -114,17 +205,17 @@ export default async function PlatformHomePage() {
             })}
           </div>
         ) : (
-          <div className="text-center py-20 bg-white rounded-2xl border border-gray-200">
-            <h3 className="text-xl font-bold text-gray-900 mb-2">No venues published yet</h3>
-            <p className="text-gray-500">Check back soon as we onboard more gardens!</p>
+          <div className="rounded-2xl border border-gray-200 bg-white py-20 text-center">
+            <h3 className="mb-2 text-xl font-bold text-gray-900">No gardens match your search</h3>
+            <p className="text-gray-500">Try another garden name or choose a different location.</p>
+            <Link href="/" className="mt-5 inline-flex rounded-full bg-green-700 px-5 py-2.5 font-semibold text-white hover:bg-green-800">
+              Show all gardens
+            </Link>
           </div>
         )}
       </main>
 
-      {/* Simple Footer */}
-      <footer className="bg-white border-t border-gray-200 py-8 text-center text-gray-500 text-sm mt-12">
-        © {new Date().getFullYear()} Wanji Technologies. All rights reserved.
-      </footer>
+      <CompanyFooter />
     </div>
   )
 }
