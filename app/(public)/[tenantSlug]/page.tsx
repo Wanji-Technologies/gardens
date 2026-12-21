@@ -2,7 +2,7 @@ import { getTenantBySlug } from '@/utils/get-tenant'
 import { notFound } from 'next/navigation'
 import { createClient } from '@/utils/supabase/server'
 import Image from 'next/image'
-import { MapPin, Phone } from 'lucide-react'
+import { MapPin, MessageCircleMore, Phone } from 'lucide-react'
 import HeroSlideshow from './hero-slideshow'
 import PhotoGallery from './photo-gallery'
 
@@ -116,10 +116,12 @@ export default async function TenantHomePage({
                 href={whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex min-h-11 items-center rounded-full px-2 py-2 text-xs font-semibold text-white sm:px-4 sm:text-sm"
+                aria-label={`Message ${tenant.name} on WhatsApp`}
+                className="flex min-h-11 min-w-11 items-center justify-center rounded-full px-0 py-2 text-xs font-semibold text-white sm:min-w-0 sm:px-4 sm:text-sm"
                 style={{ backgroundColor: '#25D366' }}
               >
-                WhatsApp
+                <MessageCircleMore className="h-5 w-5 sm:hidden" aria-hidden="true" />
+                <span className="hidden sm:inline">WhatsApp</span>
               </a>
             )}
           </div>

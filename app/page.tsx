@@ -1,8 +1,9 @@
 import { createClient } from '@/utils/supabase/server'
 import Link from 'next/link'
 import Image from 'next/image'
-import { ArrowRight, ImageIcon, MapPin, Search } from 'lucide-react'
+import { ArrowRight, Compass, Flower2, Hotel, ImageIcon, MapPin, PartyPopper, Search, TreePine, WavesHorizontal } from 'lucide-react'
 import CompanyFooter from '@/components/company-footer'
+import { tenantCategoryOptions } from '@/utils/tenant-categories'
 
 type PlatformHomePageProps = {
   searchParams: Promise<{
@@ -11,9 +12,34 @@ type PlatformHomePageProps = {
   }>
 }
 
+type TenantListing = {
+  id: string
+  name: string
+  slug: string
+  categories?: string[] | null
+  venues: { name: string | null; city: string | null; description: string | null }[] | null
+  media: { url: string }[] | null
+}
+
+type TenantQueryError = {
+  code?: string
+  message: string
+  details?: string | null
+  hint?: string | null
+}
+
 function getSearchParam(value: string | string[] | undefined) {
   return typeof value === 'string' ? value.trim() : ''
 }
+
+const escapeExperiences = [
+  { label: 'Gardens', icon: Flower2, query: 'gardens', style: 'from-emerald-100 to-green-50 text-green-900' },
+  { label: 'Parks', icon: TreePine, query: 'parks', style: 'from-lime-100 to-emerald-50 text-emerald-900' },
+  { label: 'Recreation', icon: Compass, query: 'recreation', style: 'from-teal-100 to-cyan-50 text-teal-900' },
+  { label: 'Hotels', icon: Hotel, query: 'hotel', style: 'from-sky-100 to-cyan-50 text-sky-900' },
+  { label: 'Event Venues', icon: PartyPopper, query: 'event', style: 'from-orange-100 to-amber-50 text-amber-900' },
+  { label: 'Resorts', icon: WavesHorizontal, query: 'resorts', style: 'from-blue-100 to-teal-50 text-blue-900' },
+]
 
 export default async function PlatformHomePage({ searchParams }: PlatformHomePageProps) {
   const { q, city } = await searchParams
@@ -22,18 +48,42 @@ export default async function PlatformHomePage({ searchParams }: PlatformHomePag
   const selectedCity = getSearchParam(city)
   const supabase = await createClient()
 
-  const { data: tenants, error } = await supabase
+  let tenants: TenantListing[] | null = null
+  let error: TenantQueryError | null = null
+  const tenantsWithCategories = await supabase
     .from('tenants')
     .select(`
-      id, name, slug,
+      id, name, slug, categories,
       venues (name, city, description),
       media (url)
     `)
     .eq('status', 'published')
     .order('created_at', { ascending: false })
+
+  if (tenantsWithCategories.error?.code === '42703') {
+    const tenantsWithoutCategories = await supabase
+      .from('tenants')
+      .select(`
+        id, name, slug,
+        venues (name, city, description),
+        media (url)
+      `)
+      .eq('status', 'published')
+      .order('created_at', { ascending: false })
+    tenants = tenantsWithoutCategories.data as TenantListing[] | null
+    error = tenantsWithoutCategories.error
+  } else {
+    tenants = tenantsWithCategories.data as TenantListing[] | null
+    error = tenantsWithCategories.error
+  }
   if (error) {
-    console.error('Failed to load public gardens:', error)
-    throw new Error('Failed to load public gardens')
+    console.error('Failed to load public escape listings:', {
+      code: error.code,
+      message: error.message,
+      details: error.details,
+      hint: error.hint,
+    })
+    throw new Error('Failed to load public escape listings')
   }
 
   const publishedTenants = tenants ?? []
@@ -47,6 +97,10 @@ export default async function PlatformHomePage({ searchParams }: PlatformHomePag
       tenant.name,
       ...((tenant.venues ?? []).flatMap((venue) => [venue.name, venue.city, venue.description])),
     ].some((value) => typeof value === 'string' && value.toLocaleLowerCase().includes(normalizedQuery))
+      || (tenant.categories ?? []).some((category: string) => {
+        const label = tenantCategoryOptions.find((option) => option.value === category)?.label
+        return (label ?? category.replaceAll('-', ' ')).toLocaleLowerCase().includes(normalizedQuery)
+      })
     const matchesCity = !selectedCity || tenant.venues?.some((venue) => venue.city === selectedCity)
 
     return matchesQuery && matchesCity
@@ -55,19 +109,26 @@ export default async function PlatformHomePage({ searchParams }: PlatformHomePag
   return (
     <div className="min-h-screen bg-gray-50 text-gray-900">
       {/* Top Navigation */}
-      <nav className="bg-white border-b border-gray-200 px-6 py-4 flex justify-between items-center">
-        <div className="font-bold text-2xl text-green-700">
-          GardenVenues ZM
-        </div>
-        <div className="flex gap-4">
-          <Link href="/admin/login" className="text-gray-600 font-medium hover:text-gray-900 px-4 py-2">
+      <nav className="border-b border-gray-200 bg-white px-6 py-0">
+        <div className="mx-auto flex max-w-7xl items-center justify-between">
+          <Link href="/" aria-label="Zed Escapes home" className="flex items-center">
+            <Image
+              src="/zed-escapes-logo.png"
+              alt="Zed Escapes"
+              width={190}
+              height={190}
+              priority
+              className="h-16 w-auto object-contain"
+            />
+          </Link>
+          <Link href="/admin/login" className="rounded-full border border-green-700 px-4 py-2 text-sm font-semibold text-green-800 transition-colors hover:bg-green-700 hover:text-white">
             Admin Login
           </Link>
         </div>
       </nav>
 
       {/* Hero Section */}
-      <header className="relative isolate overflow-hidden px-6 py-24 text-center text-white md:py-32">
+      <header className="relative isolate overflow-hidden px-6 py-16 text-center text-white md:py-20">
         <Image
           src="/garden-hero.jpg"
           alt=""
@@ -76,24 +137,25 @@ export default async function PlatformHomePage({ searchParams }: PlatformHomePag
           sizes="100vw"
           className="object-cover"
         />
-        <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-green-950/85 via-green-950/65 to-green-950/45" />
+        <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-green-950/35 via-green-950/65 to-green-950/90" />
         <div className="relative mx-auto max-w-3xl">
-          <h1 className="text-4xl md:text-5xl font-extrabold mb-4 tracking-tight">
-            Discover the Best Gardens in Zambia
-          </h1>
-          <p className="text-lg md:text-xl font-light mb-8 text-green-100">
-            Find the perfect venue for your wedding, party, or getaway across the Copperbelt and beyond.
-          </p>
+          <h2 className="mx-auto mb-4 max-w-4xl text-2xl font-extrabold leading-tight tracking-tight sm:text-4xl md:text-5xl">
+            <span className="block">Where Will Your Next</span>
+            <span className="block">Escape Take You?</span>
+          </h2>
+        <p className="text-lg md:text-xl font-light mb-8 text-green-50">
+  Discover unforgettable gardens, stays and recreation parks across Zambia.
+</p>
           
           <form action="/" method="get" className="mx-auto flex max-w-3xl flex-col gap-2 rounded-3xl bg-white p-2 text-left shadow-2xl sm:flex-row sm:items-center">
-            <label className="flex min-w-0 flex-1 items-center gap-3 px-4">
+            <label className="flex min-w-0 flex-1 items-center gap-3 px-4 sm:border-r sm:border-gray-200">
               <Search className="h-5 w-5 shrink-0 text-gray-400" aria-hidden="true" />
-              <span className="sr-only">Search gardens by name or location</span>
+              <span className="sr-only">Search destinations by name or location</span>
               <input
                 type="search"
                 name="q"
                 defaultValue={searchQuery}
-                placeholder="Garden name or location"
+                placeholder="Hotel, garden, park or location"
                 className="min-w-0 flex-1 py-3 text-gray-900 outline-none placeholder:text-gray-400"
               />
             </label>
@@ -104,7 +166,7 @@ export default async function PlatformHomePage({ searchParams }: PlatformHomePag
                   id="garden-city"
                   name="city"
                   defaultValue={selectedCity}
-                  className="rounded-full border border-gray-200 px-4 py-3 text-gray-700 outline-none focus:border-green-600"
+                  className="rounded-full border border-gray-200 px-4 py-3 text-gray-700 outline-none focus:border-green-600 focus:ring-2 focus:ring-green-100"
                 >
                   <option value="">All locations</option>
                   {cities.map((cityName) => (
@@ -115,26 +177,50 @@ export default async function PlatformHomePage({ searchParams }: PlatformHomePag
             )}
             <button className="flex w-full shrink-0 items-center justify-center gap-2 rounded-full bg-green-700 px-6 py-3 font-semibold text-white transition-colors hover:bg-green-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:w-auto">
               <Search className="h-4 w-4" aria-hidden="true" />
-              <span>Find a garden</span>
+              <span>Find an escape</span>
             </button>
           </form>
           <Link href="#featured-gardens" className="mt-6 inline-block text-sm font-semibold text-white underline decoration-white/60 underline-offset-4 hover:decoration-white">
-            Browse all gardens
+            Browse all places
           </Link>
         </div>
       </header>
 
+      <section aria-label="Explore by experience" className="relative z-10 -mt-8 px-6">
+        <div className="mx-auto grid max-w-7xl grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {escapeExperiences.map(({ label, icon: Icon, query, style }) => {
+            const isActive = normalizedQuery === query || normalizedQuery === label.toLocaleLowerCase()
+
+            return (
+              <Link
+                key={label}
+                href={`/?q=${encodeURIComponent(query)}`}
+                aria-current={isActive ? 'page' : undefined}
+                className={`group flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl bg-gradient-to-br px-3 py-3 text-center shadow-lg ring-1 ring-black/5 transition duration-200 hover:-translate-y-1 hover:shadow-xl ${
+                  isActive ? 'ring-2 ring-green-700' : ''
+                } ${style}`}
+              >
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/75">
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <span className="text-sm font-bold">{label}</span>
+              </Link>
+            )
+          })}
+        </div>
+      </section>
+
       {/* Directory Grid */}
-      <main id="featured-gardens" className="mx-auto max-w-7xl scroll-mt-8 px-6 py-16">
+      <main id="featured-gardens" className="mx-auto max-w-7xl scroll-mt-8 px-6 pt-8 pb-16">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
             <h2 className="text-3xl font-bold text-gray-900">
-              {searchQuery || selectedCity ? 'Search results' : 'Gardens to explore'}
+              {searchQuery || selectedCity ? 'Search results' : 'Places to explore'}
             </h2>
             <p className="mt-2 text-gray-500">
               {searchQuery || selectedCity
-                ? `${matchingTenants.length} ${matchingTenants.length === 1 ? 'garden' : 'gardens'} found`
-                : 'Discover gardens and venues for your next occasion.'}
+                ? `${matchingTenants.length} ${matchingTenants.length === 1 ? 'place' : 'places'} found`
+                : 'Discover gardens and exceptional destinations for your next escape.'}
             </p>
           </div>
           {(searchQuery || selectedCity) && (
@@ -146,8 +232,8 @@ export default async function PlatformHomePage({ searchParams }: PlatformHomePag
 
         {publishedTenants.length === 0 ? (
           <div className="rounded-2xl border border-gray-200 bg-white py-20 text-center">
-            <h3 className="mb-2 text-xl font-bold text-gray-900">No gardens published yet</h3>
-            <p className="text-gray-500">Check back soon as we onboard more gardens.</p>
+            <h3 className="mb-2 text-xl font-bold text-gray-900">No destinations published yet</h3>
+            <p className="text-gray-500">Check back soon as we add Zambia&apos;s best escapes.</p>
           </div>
         ) : matchingTenants.length > 0 ? (
           <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
@@ -158,7 +244,7 @@ export default async function PlatformHomePage({ searchParams }: PlatformHomePag
               const description = venue?.description?.trim()
                 || (venue?.name && venue.name !== tenant.name
                   ? venue.name
-                  : 'Explore this garden for your next event.')
+                  : 'Explore this destination for your next escape.')
 
               return (
                 <Link
@@ -170,7 +256,7 @@ export default async function PlatformHomePage({ searchParams }: PlatformHomePag
                     {coverImage ? (
                       <Image
                         src={coverImage}
-                        alt={`Garden at ${tenant.name}`}
+                        alt={`View of ${tenant.name}`}
                         fill
                         sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
                         unoptimized
@@ -196,7 +282,7 @@ export default async function PlatformHomePage({ searchParams }: PlatformHomePag
                       {description}
                     </p>
                     <div className="mt-auto flex items-center gap-1 text-sm font-semibold text-green-700">
-                      <span>Explore garden</span>
+                      <span>Explore place</span>
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </div>
                   </div>
@@ -206,10 +292,10 @@ export default async function PlatformHomePage({ searchParams }: PlatformHomePag
           </div>
         ) : (
           <div className="rounded-2xl border border-gray-200 bg-white py-20 text-center">
-            <h3 className="mb-2 text-xl font-bold text-gray-900">No gardens match your search</h3>
-            <p className="text-gray-500">Try another garden name or choose a different location.</p>
+            <h3 className="mb-2 text-xl font-bold text-gray-900">No places match your search</h3>
+            <p className="text-gray-500">Try another destination name or choose a different location.</p>
             <Link href="/" className="mt-5 inline-flex rounded-full bg-green-700 px-5 py-2.5 font-semibold text-white hover:bg-green-800">
-              Show all gardens
+              Show all places
             </Link>
           </div>
         )}

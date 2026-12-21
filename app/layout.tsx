@@ -5,8 +5,8 @@ import "./globals.css";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Garden Platform",
-  description: "Find and book gardens in Zambia",
+  title: "Zed Escapes",
+  description: "Discover recreation facilities, parks, hotels, gardens, and event venues across Zambia.",
 };
 
 export default function RootLayout({

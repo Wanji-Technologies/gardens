@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { revalidatePath } from 'next/cache'
 import { ExternalLink, Plus } from 'lucide-react'
+import { tenantCategoryOptions } from '@/utils/tenant-categories'
 
 // Server Action to toggle status
 async function togglePublish(formData: FormData) {
@@ -47,14 +48,14 @@ export default async function SuperAdminDashboard() {
         <div className="flex justify-between items-center mb-8">
           <div>
             <h1 className="text-3xl font-bold text-gray-900">Platform Super-Admin</h1>
-            <p className="text-gray-600">Manage all gardens and tenants</p>
+            <p className="text-gray-600">Manage all destinations and tenants</p>
           </div>
           <Link 
             href="/super-admin/new" 
             className="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-md font-medium transition-colors flex items-center gap-2"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>Create New Garden</span>
+            <span>Create New Destination</span>
           </Link>
         </div>
 
@@ -62,7 +63,8 @@ export default async function SuperAdminDashboard() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-gray-100 border-b border-gray-200 text-gray-900">
-                <th className="p-4 font-semibold">Garden Name</th>
+                <th className="p-4 font-semibold">Destination Name</th>
+                <th className="p-4 font-semibold">Categories</th>
                 <th className="p-4 font-semibold">Slug (URL)</th>
                 <th className="p-4 font-semibold">Status</th>
                 <th className="p-4 font-semibold">Created</th>
@@ -73,6 +75,13 @@ export default async function SuperAdminDashboard() {
               {tenants?.map((tenant) => (
                 <tr key={tenant.id} className="border-b border-gray-100 hover:bg-gray-50 text-gray-900">
                   <td className="p-4 font-medium">{tenant.name}</td>
+                  <td className="p-4 text-gray-600 text-sm">
+                    {(tenant.categories ?? [])
+                      .map((category: string) =>
+                        tenantCategoryOptions.find((option) => option.value === category)?.label ?? category
+                      )
+                      .join(', ')}
+                  </td>
                   <td className="p-4 text-gray-600">/{tenant.slug}</td>
                   <td className="p-4">
                     <span className={`px-2 py-1 rounded-full text-xs font-bold uppercase ${

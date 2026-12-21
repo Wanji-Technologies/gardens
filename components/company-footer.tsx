@@ -9,7 +9,7 @@ const companyLinks = [
 
 export default function CompanyFooter() {
   return (
-    <footer className="border-t border-green-900/10 bg-green-950 px-6 py-8 text-green-100">
+    <footer className="border-t border-green-900/10 bg-[#071d18] px-6 py-8 text-green-100">
       <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-5 text-center sm:flex-row sm:text-left">
         <p className="text-sm">
           © {new Date().getFullYear()} Wanji Technologies. All rights reserved.

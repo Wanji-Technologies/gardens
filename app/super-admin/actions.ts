@@ -3,23 +3,48 @@
 import { createClient } from '@/utils/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { createAdminClient } from '@/utils/supabase/admin'
+import { isTenantCategory } from '@/utils/tenant-categories'
 
 export async function createTenant(formData: FormData) {
   const supabase = await createClient()
 
-  const name = formData.get('name') as string
-  const slug = formData.get('slug') as string
-  const ownerEmail = formData.get('email') as string
-  const primaryColor = formData.get('color') as string
+  const { data: { user }, error: userError } = await supabase.auth.getUser()
+  if (userError || !user) return { error: 'You must be signed in to create a destination.' }
+
+  const { data: profile, error: profileError } = await supabase
+    .from('user_profiles')
+    .select('role')
+    .eq('id', user.id)
+    .maybeSingle()
+
+  if (profileError) {
+    console.error('Failed to verify destination creator permissions:', profileError)
+    return { error: 'Could not verify your permissions. Please try again.' }
+  }
+  if (profile?.role !== 'super_admin') return { error: 'Only super admins can create destinations.' }
+
+  const name = String(formData.get('name') ?? '').trim()
+  const slug = String(formData.get('slug') ?? '').trim()
+  const ownerEmail = String(formData.get('email') ?? '').trim()
+  const primaryColor = String(formData.get('color') ?? '')
+  const submittedCategories = formData.getAll('categories')
+  const categories = [...new Set(submittedCategories.filter(
+    (category): category is string => typeof category === 'string' && isTenantCategory(category)
+  ))]
+
+  if (!name || !slug || !ownerEmail) return { error: 'Name, URL slug, and owner email are required.' }
+  if (categories.length === 0 || categories.length !== submittedCategories.length) {
+    return { error: 'Choose at least one valid destination category.' }
+  }
 
   // 1. Create the Tenant
   const { data: tenant, error: tenantError } = await supabase
     .from('tenants')
-    .insert({ name, slug, status: 'draft', primary_color: primaryColor })
+    .insert({ name, slug, status: 'draft', primary_color: primaryColor, categories })
     .select()
     .single()
 
-  if (tenantError) return { error: tenantError.message }
+  if (tenantError) return { error: `Failed to create destination: ${tenantError.message}` }
 
   // 2. Create the Venue
   const { error: venueError } = await supabase
@@ -32,7 +57,7 @@ export async function createTenant(formData: FormData) {
       whatsapp: '260970000000', // Placeholder
     })
 
-  if (venueError) return { error: venueError.message }
+  if (venueError) return { error: `Destination was created, but its primary venue could not be created: ${venueError.message}` }
 
   // 3. Create Site Settings
   await supabase.from('site_settings').insert({
@@ -47,7 +72,7 @@ export async function createTenant(formData: FormData) {
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Service role configuration is missing'
     console.error('Admin Client Error:', message)
-    return { error: `Garden created, but owner login could not be configured: ${message}` }
+    return { error: `Destination created, but owner login could not be configured: ${message}` }
   }
 
   const tempPassword = Math.random().toString(36).slice(-8) + 'Aa1!'
@@ -60,7 +85,7 @@ export async function createTenant(formData: FormData) {
 
   if (authError) {
     console.error('Auth Error:', authError.message)
-    return { error: `Garden created, but failed to create owner login: ${authError.message}` }
+    return { error: `Destination created, but failed to create owner login: ${authError.message}` }
   }
 
   if (authUser.user) {
@@ -74,7 +99,7 @@ export async function createTenant(formData: FormData) {
 
     if (profileError) {
       console.error('Profile Error:', profileError.message)
-      return { error: `Owner created, but failed to link profile: ${profileError.message}` }
+      return { error: `Owner created, but failed to link the destination profile: ${profileError.message}` }
     }
 
     revalidatePath('/super-admin')
@@ -82,5 +107,5 @@ export async function createTenant(formData: FormData) {
   }
 
   revalidatePath('/super-admin')
-  return { error: 'Garden created, but no owner account was returned.' }
+  return { error: 'Destination created, but no owner account was returned.' }
 }
